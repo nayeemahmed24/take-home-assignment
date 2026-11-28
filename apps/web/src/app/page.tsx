@@ -1,10 +1,10 @@
-import { DOCUMENT_TYPES } from "@docreview/contracts";
+import { DocumentList } from "../components/document-list";
 
 export default function Home() {
   return (
     <main>
       <h1>Document review</h1>
-      <p>Placeholder. Supported types: {DOCUMENT_TYPES.join(", ")}</p>
+      <DocumentList />
     </main>
   );
 }
