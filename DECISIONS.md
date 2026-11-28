@@ -1,6 +1,6 @@
 # Design decisions
 
-Status: **proposed, awaiting sign-off**. The brief is in `README.md`.
+The brief is in `docs/brief.md`. `README.md` summarizes these decisions.
 
 ## What the fixtures show
 

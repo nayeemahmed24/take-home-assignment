@@ -1,6 +1,6 @@
 # Spec
 
-What the app does. The brief (`README.md`) wins if the two differ. Reasons are in `DECISIONS.md`.
+What the app does. The brief (`docs/brief.md`) wins if the two differ. Reasons are in `DECISIONS.md`.
 
 ## User flows
 
@@ -61,17 +61,17 @@ Authentication, OCR for scanned PDFs, multiple reviewers, deleting documents. De
 
 ## Acceptance checklist
 
-- [ ] `docker compose up` on empty volumes migrates, seeds version 1 of three documents and starts everything
-- [ ] `turbo` runs build, test and lint
-- [ ] Upload responds without waiting for the LLM
-- [ ] Each value has a quote found in that version's text, or is a gap with a reason
-- [ ] `median_household_income` is a gap
-- [ ] Revised invoice (after reviewing all v1 values): only `due_date` and `total_amount` are pending
-- [ ] Old versions and reviews can still be read
-- [ ] Restart or kill mid-extraction: completes or is retryable
-- [ ] `FLUSHALL` and restart: nothing saved is lost, nothing is stuck
-- [ ] Extracting a version twice creates no duplicates
-- [ ] LLM or parsing error shows `failed` and can be retried
-- [ ] Upload v2 while v1 is extracting behaves as documented
-- [ ] Prompt and raw response are stored for each attempt
+- [x] `docker compose up` on empty volumes migrates, seeds version 1 of three documents and starts everything
+- [x] `turbo` runs build, test and lint
+- [x] Upload responds without waiting for the LLM
+- [x] Each value has a quote found in that version's text, or is a gap with a reason
+- [x] `median_household_income` is a gap
+- [x] Revised invoice (after reviewing all v1 values): only `due_date` and `total_amount` are pending
+- [x] Old versions and reviews can still be read
+- [x] Restart or kill mid-extraction: completes or is retryable
+- [x] `FLUSHALL` and restart: nothing saved is lost, nothing is stuck
+- [x] Extracting a version twice creates no duplicates
+- [x] LLM or parsing error shows `failed` and can be retried
+- [x] Upload v2 while v1 is extracting behaves as documented
+- [x] Prompt and raw response are stored for each attempt
 - [ ] Reviewer sees what needs attention within five seconds
