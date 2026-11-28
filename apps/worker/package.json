@@ -9,13 +9,18 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/main.js"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "start": "node dist/main.js",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "test": "vitest run",
+    "test:live": "vitest run -c vitest.live.config.ts"
   },
   "dependencies": {
     "@docreview/contracts": "workspace:*",
     "@docreview/core": "workspace:*",
     "@docreview/db": "workspace:*",
-    "@docreview/queue": "workspace:*"
+    "@docreview/queue": "workspace:*",
+    "@google/genai": "^3.6.1",
+    "unpdf": "^2.2.3"
   }
 }

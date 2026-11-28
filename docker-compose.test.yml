@@ -1,0 +1,20 @@
+# A throwaway Postgres for integration tests. Separate from the app's database.
+name: docreview-test
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: docreview
+      POSTGRES_PASSWORD: docreview
+      POSTGRES_DB: docreview_test
+    ports:
+      - "127.0.0.1:${TEST_POSTGRES_PORT:-55432}:5432"
+    # Held in memory: every fresh container starts empty.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "docreview", "-d", "docreview_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

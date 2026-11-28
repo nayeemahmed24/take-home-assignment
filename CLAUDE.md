@@ -30,6 +30,9 @@ Verify each step by running it before moving on.
 | `pnpm install` | Install dependencies |
 | `pnpm check` | Build, lint, typecheck and test through Turborepo |
 | `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test` | One task |
+| `pnpm test:integration` | API, worker and scheduler against a throwaway Postgres on port 55432 |
+| `pnpm test:live` | Same database, real Gemini calls (reads `.env`, costs a little) |
+| `node scripts/failure-drill.mjs [scenario...]` | Break the running stack and check recovery (real Gemini calls) |
 | `pnpm --filter @docreview/web dev` | Next.js dev server (build packages first) |
 | `docker compose up --build` | Start everything: web on 3000, API on 3001 |
 | `docker compose exec redis redis-cli FLUSHALL` | Flush Redis |
