@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import {
@@ -16,29 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { testDatabaseUrl } from "@docreview/db/testing";
 
-/** In-memory mock that handles only the SET NX PX and EVAL used by the lock. */
-function createMockRedis(): import("ioredis").Redis {
-  const store = new Map<string, { value: string; timer: ReturnType<typeof setTimeout> }>();
-  // Only the two methods the lock module calls are implemented.
-  return {
-    async set(key: string, value: string, px: string, ttl: number, nx: string) {
-      if (nx === "NX" && store.has(key)) return null;
-      const existing = store.get(key);
-      if (existing) clearTimeout(existing.timer);
-      const timer = setTimeout(() => store.delete(key), ttl);
-      store.set(key, { value, timer });
-      return "OK";
-    },
-    async eval(_script: string, _numKeys: number, key: string, token: string) {
-      const entry = store.get(key);
-      if (entry?.value === token) { clearTimeout(entry.timer); store.delete(key); return 1; }
-      return 0;
-    },
-  } as unknown as import("ioredis").Redis;
-}
-
 const db = createDb(testDatabaseUrl("api"));
-const redis = createMockRedis();
 let enqueued: string[] = [];
 let enqueue = async (versionId: string) => {
   enqueued.push(versionId);
@@ -48,7 +27,7 @@ let server: Server;
 let base: string;
 
 beforeAll(async () => {
-  server = createApp({ db, redis, enqueue: (id) => enqueue(id) }).listen(0);
+  server = createApp({ db, enqueue: (id) => enqueue(id) }).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -106,7 +85,7 @@ describe("GET /health", () => {
 
   it("is unhealthy when the database cannot be reached", async () => {
     const unreachable = createDb("postgresql://x:x@127.0.0.1:1/none");
-    const other = createApp({ db: unreachable, redis: createMockRedis(), enqueue: async () => {} }).listen(0);
+    const other = createApp({ db: unreachable, enqueue: async () => {} }).listen(0);
     await new Promise((resolve) => other.once("listening", resolve));
     const { port } = other.address() as AddressInfo;
 
@@ -135,6 +114,16 @@ describe("POST /documents", () => {
     const { id } = versionAcceptedSchema.parse(await response.json());
     expect((await db.document.findUniqueOrThrow({ where: { id } })).title).toBe("Unit 4B");
   });
+
+  // Their catalogs contain /OpenAction, which an upload filter once rejected.
+  it.each(["invoice-001", "invoice-001.v2", "lease-excerpt-001", "market-report-excerpt-001"])(
+    "accepts the sample document %s",
+    async (name) => {
+      const sample = readFileSync(new URL(`../../../fixtures/documents/${name}.pdf`, import.meta.url));
+      const response = await post("/documents", form({ type: "invoice" }, sample));
+      expect(response.status).toBe(201);
+    },
+  );
 
   it("answers without waiting for the queue", async () => {
     enqueue = () => new Promise(() => {});

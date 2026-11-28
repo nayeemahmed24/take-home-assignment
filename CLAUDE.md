@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Take-home: PDF upload → LLM extraction → human review → re-extraction with review carry-over.
-Requirements: `README.md` (the brief). Design: `DECISIONS.md`. Behaviour: `docs/SPEC.md`. Structure: `docs/ARCHITECTURE.md`. Work: `docs/TASKS.md`, one task at a time. Deadline: 2026-11-28 23:59 UTC.
+Requirements: `docs/brief.md`. Design: `DECISIONS.md`. Behaviour: `docs/SPEC.md`. Structure: `docs/ARCHITECTURE.md`. Work: `docs/TASKS.md`, one task at a time. Deadline: 2026-11-28 23:59 UTC.
 
 ## Stack
 

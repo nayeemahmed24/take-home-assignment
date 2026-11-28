@@ -24,8 +24,8 @@ One task at a time. A task is done only when its check has been run and passes. 
 | [x] T14 | Detail: values, quotes, gaps, approve, correct | Full review works in the browser | 90m |
 | [x] T15 | Changed and carried-over values, version switcher | Revised invoice shows two pending values | 30m |
 | **M5** | **Ship** | | |
-| [ ] T16 | Failure testing from a fresh clone | Every item in the `SPEC.md` checklist ticked | 75m |
-| [ ] T17 | Project README; move the brief to `docs/brief.md` | Covers every point in brief section 7 | 45m |
+| [x] T16 | Failure testing from a fresh clone | Every item in the `SPEC.md` checklist ticked | 75m |
+| [x] T17 | Project README; move the brief to `docs/brief.md` | Covers every point in brief section 7 | 45m |
 | [ ] T18 | Video, session logs, submission | All links open in a private window | 60m |
 
 Total: about 16 hours.

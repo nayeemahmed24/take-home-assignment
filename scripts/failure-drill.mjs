@@ -27,8 +27,14 @@ const sql = (query) =>
     .toString()
     .trim();
 
-async function request(path, options) {
-  const response = await fetch(API + path, { signal: AbortSignal.timeout(15_000), ...options });
+async function request(path, options = {}) {
+  // No connection reuse: docker commands block this process, and the server may
+  // close an idle connection meanwhile. Reusing it then fails with "other side closed".
+  const response = await fetch(API + path, {
+    signal: AbortSignal.timeout(15_000),
+    ...options,
+    headers: { ...options.headers, connection: "close" },
+  });
   return { status: response.status, body: await response.json() };
 }
 
@@ -131,7 +137,9 @@ const scenarios = {
   async killWorker() {
     await interrupt("kill the worker mid-extraction", async (id) => {
       sh("docker compose kill worker");
-      console.log(`      killed; status is ${(await version(id)).status}`);
+      // Only informative: a dropped request here must not leave the worker stopped.
+      const during = await version(id).catch(() => ({ status: "unreadable" }));
+      console.log(`      killed; status is ${during.status}`);
       sh("docker compose up -d worker");
     });
   },
@@ -307,6 +315,16 @@ await p.close();`;
   },
 };
 
+/** `docker compose up` must always work, so its failing is a failure of its own. */
+async function restore(after) {
+  try {
+    sh("docker compose up -d");
+    await apiReady();
+  } catch (error) {
+    check(`stack starts again after ${after}`, false, error.message.split("\n").slice(-3).join(" ").trim());
+  }
+}
+
 function cleanUp() {
   const mine = "SELECT id FROM documents WHERE title LIKE 'drill-%'";
   const versions = `SELECT id FROM document_versions WHERE document_id IN (${mine})`;
@@ -330,11 +348,15 @@ try {
     try {
       await run();
     } catch (error) {
-      check(name, false, error.message);
+      // fetch hides the network reason in `cause`.
+      const cause = error.cause ? ` (${error.cause.code ?? ""} ${error.cause.message})` : "";
+      check(name, false, `${error.message}${cause}`);
     }
+    // A scenario that stopped half way must not break the ones after it.
+    await restore(name);
   }
 } finally {
-  sh("docker compose up -d");
+  await restore("end of run");
   cleanUp();
 }
 const failed = results.filter((r) => !r.passed).length;

@@ -65,7 +65,10 @@ services:
       context: .
       target: migrate
     restart: "no"
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Prisma gives up after 5s by default, which a loaded machine can exceed.
+      DATABASE_URL: postgresql://docreview:docreview@postgres:5432/docreview?connect_timeout=30
     depends_on:
       postgres:
         condition: service_healthy
@@ -108,10 +111,7 @@ services:
     build:
       context: .
       target: scheduler
-    environment:
-      <<: *app-env
-      SCHEDULER_INTERVAL_MS: ${SCHEDULER_INTERVAL_MS:-60000}
-      MAX_EXTRACTION_RUN_MS: ${MAX_EXTRACTION_RUN_MS:-300000}
+    environment: *app-env
     depends_on: *app-depends
     healthcheck: *heartbeat
 

@@ -20,9 +20,11 @@ RUN pnpm --filter @docreview/api --prod deploy /deploy/api \
  && pnpm --filter @docreview/worker --prod deploy /deploy/worker \
  && pnpm --filter @docreview/scheduler --prod deploy /deploy/scheduler
 
-# Runs once before the apps start: applies migrations, then seeds version 1 of the fixtures.
+# Runs before the apps start: applies migrations, then seeds version 1 of the fixtures.
+# Both steps are safe to repeat. They are retried because the apps cannot start if
+# this fails, and a busy machine can be slow to connect to a healthy database.
 FROM build AS migrate
-CMD ["pnpm", "--filter", "@docreview/db", "run", "db:setup"]
+CMD ["sh", "-c", "for attempt in 1 2 3 4 5; do pnpm --filter @docreview/db run db:setup && exit 0; echo \"database setup failed (attempt $attempt of 5)\"; sleep 3; done; exit 1"]
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production

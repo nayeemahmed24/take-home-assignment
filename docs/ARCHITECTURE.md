@@ -61,7 +61,7 @@ State changes (claim, commit, retry, requeue) live only in `db`, so every app fo
 - Turborepo tasks: `build` (after dependencies build), `lint`, `typecheck`, `test`.
 - Tests: Vitest. Pure tests for `core` and `contracts` (`pnpm test`); integration tests of the API and state transitions against a real Postgres from `docker-compose.test.yml` (`pnpm test:integration`).
 - One multi-stage Dockerfile, with a target per app.
-- Compose order: `postgres` and `redis` healthy, then `migrate` completes, then `api`, `worker`, `scheduler`, then `web`.
+- Compose order: `postgres` and `redis` healthy, then `migrate` completes, then `api`, `worker`, `scheduler`, then `web`. `migrate` allows 30s to connect and retries five times, because nothing else starts if it fails.
 - Postgres and Redis each use a named volume, so data survives restarts and `docker compose down`. `down -v` deletes both.
 - Redis writes an append-only file. This is a convenience: recovery never depends on Redis data.
 
