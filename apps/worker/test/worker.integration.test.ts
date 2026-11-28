@@ -11,33 +11,12 @@ import {
   startAttempt,
 } from "@docreview/db";
 import { testDatabaseUrl } from "@docreview/db/testing";
-import type { Redis } from "ioredis";
 import { afterAll, describe, expect, it } from "vitest";
 import { ExtractionError } from "../src/errors.js";
 import type { Llm } from "../src/llm.js";
 import { processVersion } from "../src/process.js";
 
-function createMockRedis(): Redis {
-  const store = new Map<string, { value: string; timer: ReturnType<typeof setTimeout> }>();
-  return {
-    async set(key: string, value: string, px: string, ttl: number, nx: string) {
-      if (nx === "NX" && store.has(key)) return null;
-      const existing = store.get(key);
-      if (existing) clearTimeout(existing.timer);
-      const timer = setTimeout(() => store.delete(key), ttl);
-      store.set(key, { value, timer });
-      return "OK";
-    },
-    async eval(_script: string, _numKeys: number, key: string, token: string) {
-      const entry = store.get(key);
-      if (entry?.value === token) { clearTimeout(entry.timer); store.delete(key); return 1; }
-      return 0;
-    },
-  } as unknown as Redis;
-}
-
 const db = createDb(testDatabaseUrl("worker"));
-const redis = createMockRedis();
 afterAll(() => db.$disconnect());
 
 const fixture = (name: string) =>
@@ -96,7 +75,7 @@ const skipDelay = (id: string) =>
 describe("processVersion", () => {
   it("extracts a real PDF, storing text, values, prompt and raw response", async () => {
     const { versionId } = await newInvoice();
-    expect(await processVersion({ db, redis, llm: invoiceLlm() }, versionId)).toBe("extracted");
+    expect(await processVersion({ db, llm: invoiceLlm() }, versionId)).toBe("extracted");
 
     const version = await state(versionId);
     expect(version).toMatchObject({ status: "extracted", error: null, leaseToken: null });
@@ -112,9 +91,9 @@ describe("processVersion", () => {
   it("does nothing the second time", async () => {
     const { versionId } = await newInvoice();
     const llm = invoiceLlm();
-    await processVersion({ db, redis, llm }, versionId);
+    await processVersion({ db, llm }, versionId);
 
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("skipped");
+    expect(await processVersion({ db, llm }, versionId)).toBe("skipped");
     expect(llm.calls).toBe(1);
     expect((await state(versionId)).extractedValues).toHaveLength(5);
   });
@@ -123,7 +102,7 @@ describe("processVersion", () => {
     const { versionId } = await newInvoice();
     const llm = invoiceLlm();
     const outcomes = await Promise.all(
-      Array.from({ length: 6 }, () => processVersion({ db, redis, llm }, versionId)),
+      Array.from({ length: 6 }, () => processVersion({ db, llm }, versionId)),
     );
 
     expect(outcomes.filter((o) => o === "extracted")).toHaveLength(1);
@@ -134,7 +113,7 @@ describe("processVersion", () => {
   it("stores an invented quote as a gap", async () => {
     const { versionId } = await newInvoice();
     const invented = fakeLlm(() => json([["total_amount", "9.00", "Total Due: $9.00"]]));
-    await processVersion({ db, redis, llm: invented }, versionId);
+    await processVersion({ db, llm: invented }, versionId);
 
     const total = (await state(versionId)).extractedValues.find((v) => v.field === "total_amount");
     expect(total).toMatchObject({ value: null, evidence: null });
@@ -143,12 +122,12 @@ describe("processVersion", () => {
 
   it("carries reviews to the revised invoice, leaving the two changed values", async () => {
     const first = await newInvoice();
-    await processVersion({ db, redis, llm: invoiceLlm() }, first.versionId);
+    await processVersion({ db, llm: invoiceLlm() }, first.versionId);
     for (const value of (await state(first.versionId)).extractedValues) {
       await db.review.create({ data: { valueId: value.id, action: "approved" } });
     }
-    const second = (await addVersion(db, redis, first.documentId, fixture("invoice-001.v2")))!;
-    await processVersion({ db, redis, llm: invoiceLlm() }, second.versionId);
+    const second = (await addVersion(db, first.documentId, fixture("invoice-001.v2")))!;
+    await processVersion({ db, llm: invoiceLlm() }, second.versionId);
 
     const values = (await state(second.versionId)).extractedValues;
     expect(values.filter((v) => v.reviews.length === 0).map((v) => v.field)).toEqual([
@@ -174,13 +153,13 @@ describe("processVersion: failures", () => {
     const { versionId } = await newInvoice();
     const llm = temporary();
 
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("queued");
+    expect(await processVersion({ db, llm }, versionId)).toBe("queued");
     // The retry is not due yet.
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("skipped");
+    expect(await processVersion({ db, llm }, versionId)).toBe("skipped");
     await skipDelay(versionId);
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("queued");
+    expect(await processVersion({ db, llm }, versionId)).toBe("queued");
     await skipDelay(versionId);
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("failed");
+    expect(await processVersion({ db, llm }, versionId)).toBe("failed");
 
     const version = await state(versionId);
     expect(version).toMatchObject({ status: "failed", error: "The model is busy", attempts: 3 });
@@ -192,7 +171,7 @@ describe("processVersion: failures", () => {
     const { versionId } = await newInvoice(new TextEncoder().encode("%PDF-1.4 broken"));
     const llm = invoiceLlm();
 
-    expect(await processVersion({ db, redis, llm }, versionId)).toBe("failed");
+    expect(await processVersion({ db, llm }, versionId)).toBe("failed");
     expect(llm.calls).toBe(0);
     expect((await state(versionId)).error).toMatch(/could not be read/);
   });
@@ -202,7 +181,7 @@ describe("processVersion: failures", () => {
     ["JSON of the wrong shape", '{"values": []}'],
   ])("keeps the raw response when the model returns %s", async (_name, raw) => {
     const { versionId } = await newInvoice();
-    expect(await processVersion({ db, redis, llm: fakeLlm(() => raw) }, versionId)).toBe("queued");
+    expect(await processVersion({ db, llm: fakeLlm(() => raw) }, versionId)).toBe("queued");
     expect((await state(versionId)).attemptLog[0]).toMatchObject({ outcome: "failed", rawResponse: raw });
   });
 
@@ -213,7 +192,7 @@ describe("processVersion: failures", () => {
         new Promise<string>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
     );
 
-    expect(await processVersion({ db, redis, llm: silent, llmTimeoutMs: 200 }, versionId)).toBe("queued");
+    expect(await processVersion({ db, llm: silent, llmTimeoutMs: 200 }, versionId)).toBe("queued");
     expect((await state(versionId)).error).toMatch(/in time/);
   });
 });
@@ -228,7 +207,7 @@ describe("leases", () => {
       return json(v1);
     });
 
-    expect(await processVersion({ db, redis, llm: slow, leaseMs: 500, renewMs: 100 }, versionId)).toBe("extracted");
+    expect(await processVersion({ db, llm: slow, leaseMs: 500, renewMs: 100 }, versionId)).toBe("extracted");
   });
 
   it("stops a dead worker's late result from being written", async () => {
@@ -238,10 +217,10 @@ describe("leases", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(await recoverStuck(db)).toContainEqual({ versionId, status: "queued" });
-    expect(await processVersion({ db, redis, llm: invoiceLlm() }, versionId)).toBe("extracted");
+    expect(await processVersion({ db, llm: invoiceLlm() }, versionId)).toBe("extracted");
 
     expect(await renewLease(db, stale)).toBe(false);
-    expect(await completeExtraction(db, redis, stale, attemptId, [])).toBe(false);
+    expect(await completeExtraction(db, stale, attemptId, [])).toBe(false);
     expect((await state(versionId)).extractedValues).toHaveLength(5);
   });
 
@@ -275,10 +254,10 @@ describe("a new version while the previous one is still extracting", () => {
       await blocked;
       return json(v1);
     });
-    const older = processVersion({ db, redis, llm: slow }, first.versionId);
-    const second = (await addVersion(db, redis, first.documentId, fixture("invoice-001.v2")))!;
+    const older = processVersion({ db, llm: slow }, first.versionId);
+    const second = (await addVersion(db, first.documentId, fixture("invoice-001.v2")))!;
 
-    expect(await processVersion({ db, redis, llm: invoiceLlm() }, second.versionId)).toBe("extracted");
+    expect(await processVersion({ db, llm: invoiceLlm() }, second.versionId)).toBe("extracted");
     release();
     expect(await older).toBe("extracted");
     expect((await state(second.versionId)).extractedValues.every((v) => v.reviews.length === 0)).toBe(true);
@@ -291,17 +270,17 @@ describe("a review made while the newer version is committing", () => {
 
     for (let round = 0; round < 30; round++) {
       const first = await newInvoice();
-      await processVersion({ db, redis, llm: invoiceLlm() }, first.versionId);
+      await processVersion({ db, llm: invoiceLlm() }, first.versionId);
       const target = (await state(first.versionId)).extractedValues.find(
         (v) => v.field === "invoice_number",
       )!;
-      const second = (await addVersion(db, redis, first.documentId, fixture("invoice-001.v2")))!;
+      const second = (await addVersion(db, first.documentId, fixture("invoice-001.v2")))!;
 
       // Start the review at a different moment each round.
       const [, outcome] = await Promise.all([
-        processVersion({ db, redis, llm: invoiceLlm() }, second.versionId),
+        processVersion({ db, llm: invoiceLlm() }, second.versionId),
         new Promise((resolve) => setTimeout(resolve, round * 3)).then(() =>
-          reviewValue(db, redis, target.id, { action: "approve" }),
+          reviewValue(db, target.id, { action: "approve" }),
         ),
       ]);
 

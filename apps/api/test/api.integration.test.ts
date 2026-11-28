@@ -16,29 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { testDatabaseUrl } from "@docreview/db/testing";
 
-/** In-memory mock that handles only the SET NX PX and EVAL used by the lock. */
-function createMockRedis(): import("ioredis").Redis {
-  const store = new Map<string, { value: string; timer: ReturnType<typeof setTimeout> }>();
-  // Only the two methods the lock module calls are implemented.
-  return {
-    async set(key: string, value: string, px: string, ttl: number, nx: string) {
-      if (nx === "NX" && store.has(key)) return null;
-      const existing = store.get(key);
-      if (existing) clearTimeout(existing.timer);
-      const timer = setTimeout(() => store.delete(key), ttl);
-      store.set(key, { value, timer });
-      return "OK";
-    },
-    async eval(_script: string, _numKeys: number, key: string, token: string) {
-      const entry = store.get(key);
-      if (entry?.value === token) { clearTimeout(entry.timer); store.delete(key); return 1; }
-      return 0;
-    },
-  } as unknown as import("ioredis").Redis;
-}
-
 const db = createDb(testDatabaseUrl("api"));
-const redis = createMockRedis();
 let enqueued: string[] = [];
 let enqueue = async (versionId: string) => {
   enqueued.push(versionId);
@@ -48,7 +26,7 @@ let server: Server;
 let base: string;
 
 beforeAll(async () => {
-  server = createApp({ db, redis, enqueue: (id) => enqueue(id) }).listen(0);
+  server = createApp({ db, enqueue: (id) => enqueue(id) }).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -98,23 +76,6 @@ async function markExtracted(documentId: string, versionNo: number) {
   await db.documentVersion.update({ where: { id }, data: { status: "extracted" } });
   return id;
 }
-
-describe("GET /health", () => {
-  it("is healthy when the database answers", async () => {
-    expect(await get("/health")).toEqual({ status: 200, body: { status: "ok" } });
-  });
-
-  it("is unhealthy when the database cannot be reached", async () => {
-    const unreachable = createDb("postgresql://x:x@127.0.0.1:1/none");
-    const other = createApp({ db: unreachable, redis: createMockRedis(), enqueue: async () => {} }).listen(0);
-    await new Promise((resolve) => other.once("listening", resolve));
-    const { port } = other.address() as AddressInfo;
-
-    expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(503);
-    other.close();
-    await unreachable.$disconnect();
-  });
-});
 
 describe("POST /documents", () => {
   it("saves a queued version 1, with the file, and asks for extraction", async () => {

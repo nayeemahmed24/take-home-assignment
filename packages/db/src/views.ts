@@ -35,8 +35,9 @@ type ValueRow = Prisma.ExtractedValueGetPayload<{ include: typeof valueInclude }
 type ReviewRow = ValueRow["reviews"][number];
 type Tx = Prisma.TransactionClient;
 
+/** Several queries that must see the same moment, so status and values agree. */
 const snapshot = <T>(db: Db, read: (tx: Tx) => Promise<T>) =>
-  db.$transaction(read);
+  db.$transaction(read, { isolationLevel: "RepeatableRead" });
 
 export const toReview = (row: ReviewRow): Review => ({
   id: row.id,
@@ -117,22 +118,10 @@ export function listDocuments(db: Db): Promise<DocumentList> {
         versions: { orderBy: { versionNo: "desc" }, take: 1, select: versionColumns },
       },
     });
-    const versionIds = rows.map((r) => r.versions[0]?.id).filter(Boolean) as string[];
-    const allValues = await tx.extractedValue.findMany({
-      where: { versionId: { in: versionIds } },
-      select: { versionId: true, reviews: reviewsOldestFirst },
-    });
-    const valuesByVersion = new Map<string, typeof allValues>();
-    for (const v of allValues) {
-      let arr = valuesByVersion.get(v.versionId);
-      if (!arr) { arr = []; valuesByVersion.set(v.versionId, arr); }
-      arr.push(v);
-    }
     const documents: DocumentList["documents"] = [];
     for (const { id, type, title, versions } of rows) {
       const [current] = versions;
       if (!current) continue;
-      const vals = valuesByVersion.get(current.id) ?? [];
       documents.push({
         id,
         type,
@@ -140,10 +129,7 @@ export function listDocuments(db: Db): Promise<DocumentList> {
         version: current.versionNo,
         status: current.status,
         error: current.error,
-        progress: {
-          version: current.versionNo,
-          ...countProgress(vals.map((row) => reviewStateOf(row.reviews))),
-        },
+        progress: await progressOf(tx, current),
       });
     }
     return { documents };

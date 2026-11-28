@@ -21,7 +21,6 @@
     "@docreview/db": "workspace:*",
     "@docreview/queue": "workspace:*",
     "@google/genai": "^3.6.1",
-    "ioredis": "^6.0.0",
     "unpdf": "^2.2.3"
   }
 }
