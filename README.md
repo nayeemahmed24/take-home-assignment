@@ -2,6 +2,8 @@
 
 PDFs go in, Gemini extracts values, and a person reviews each value beside the passage it came from. When a revised document arrives, reviews whose evidence did not change are carried over.
 
+**Live demo:** https://189-31-40-106.sslip.io/
+
 The assignment brief is in [docs/brief.md](docs/brief.md).
 
 ## Run it
@@ -146,12 +148,12 @@ The tests concentrate on what is most likely to break: evidence matching, carry-
 - **Quote highlighting** inside the full document text.
 - **Graceful shutdown:** a restart waits for the lease to expire instead of releasing it.
 - **Authentication** and recording who reviewed.
-- **Deployment and CI.**
+- **CI.**
 - The document list runs one progress query per document and is not paginated.
 - API and worker images carry development tooling and could be much smaller.
 - No OCR, rate limiting, metrics or structured logs.
 
-Next, in order: CI, graceful shutdown, the list query and pagination, authentication, quote highlighting, deployment.
+Next, in order: CI, graceful shutdown, the list query and pagination, authentication, quote highlighting.
 
 ## At 10,000 documents
 
