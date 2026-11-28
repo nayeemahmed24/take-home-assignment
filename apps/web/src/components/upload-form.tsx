@@ -1,41 +1,79 @@
 "use client";
 
 import { DOCUMENT_TYPES, MAX_UPLOAD_BYTES } from "@docreview/contracts";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { uploadDocument } from "../lib/api";
-import { TYPE_LABELS } from "../lib/summary";
+import { isInProgress } from "../lib/steps";
+import { TYPE_LABELS, type DocumentRow } from "../lib/summary";
+import { Stepper } from "./stepper";
 
-type Message = { kind: "ok" | "error"; text: string } | null;
+/** The upload being followed: still being sent, or saved and known by id. */
+type Tracked = { name: string; id: string | null } | null;
 
-export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
+interface Props {
+  documents: readonly DocumentRow[];
+  onUploaded: () => void;
+}
+
+function UploadProgress({ tracked, document }: { tracked: NonNullable<Tracked>; document?: DocumentRow }) {
+  // Saved but not yet in the refreshed list means it has just been queued.
+  const status = tracked.id === null ? "uploading" : (document?.status ?? "queued");
+
+  const title = document?.title ?? tracked.name;
+
+  return (
+    <div className="upload-progress" role="status">
+      {isInProgress(status) ? (
+        <>
+          <div className="title">{title}</div>
+          <Stepper status={status} error={document?.error} />
+        </>
+      ) : (
+        <div className="title">
+          {title}: {status === "extracted" ? "extraction complete" : "extraction failed"}
+        </div>
+      )}
+      {document?.error && <div className="error-text">{document.error}</div>}
+      {tracked.id && !isInProgress(status) && (
+        <Link href={`/documents/${encodeURIComponent(tracked.id)}`}>
+          {status === "extracted" ? "Review its values" : "Open the document to retry"}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export function UploadForm({ documents, onUploaded }: Props) {
+  const [tracked, setTracked] = useState<Tracked>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const busy = tracked !== null && tracked.id === null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const element = event.currentTarget;
     const form = new FormData(element);
     const file = form.get("file");
-    if (!(file instanceof File) || file.size === 0) {
-      return setMessage({ kind: "error", text: "Choose a PDF file" });
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      return setMessage({ kind: "error", text: "The file is larger than 10 MB" });
-    }
+    const fail = (message: string) => {
+      setTracked(null);
+      setProblem(message);
+    };
+    if (!(file instanceof File) || file.size === 0) return fail("Choose a PDF file");
+    if (file.size > MAX_UPLOAD_BYTES) return fail("The file is larger than 10 MB");
     // An empty title means "use the file name".
-    if (!String(form.get("title")).trim()) form.delete("title");
+    const title = String(form.get("title")).trim();
+    if (!title) form.delete("title");
 
-    setBusy(true);
-    setMessage(null);
+    const name = title || file.name;
+    setTracked({ name, id: null });
+    setProblem(null);
     try {
-      await uploadDocument(form);
+      const accepted = await uploadDocument(form);
       element.reset();
-      setMessage({ kind: "ok", text: "Uploaded. Extraction has been queued." });
+      setTracked({ name, id: accepted.id });
       onUploaded();
     } catch (error) {
-      setMessage({ kind: "error", text: error instanceof Error ? error.message : "Upload failed" });
-    } finally {
-      setBusy(false);
+      fail(error instanceof Error ? error.message : "Upload failed");
     }
   }
 
@@ -65,9 +103,12 @@ export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
           {busy ? "Uploading…" : "Upload"}
         </button>
       </form>
-      {message && (
-        <p className={`message ${message.kind}`} role={message.kind === "error" ? "alert" : "status"}>
-          {message.text}
+      {tracked && (
+        <UploadProgress tracked={tracked} document={documents.find((d) => d.id === tracked.id)} />
+      )}
+      {problem && (
+        <p className="message error" role="alert">
+          {problem}
         </p>
       )}
     </section>

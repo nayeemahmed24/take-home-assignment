@@ -4,13 +4,15 @@ import { FIELD_VALUE_SCHEMAS, type ExtractedValue, type ReviewRequest } from "@d
 import { useState, type FormEvent } from "react";
 import { reviewValue } from "../lib/api";
 import {
+  CHANGE_LABELS,
   FORMAT_HINTS,
   STATE_LABELS,
+  changeKind,
   describeChange,
-  describeReview,
   displayValue,
   fieldLabel,
 } from "../lib/review";
+import { CurrentValue, PastReview } from "./review-details";
 
 interface Props {
   value: ExtractedValue;
@@ -43,7 +45,7 @@ function Previous({ value }: { value: ExtractedValue }) {
           <div className="old-value">
             {before.value === null ? "No value" : displayValue(value.fieldType, before.value)}
           </div>
-          <div className="muted">{describeReview(value.fieldType, before.review)}</div>
+          <PastReview type={value.fieldType} review={before.review} />
         </div>
         <div>
           <div className="muted">v{before.versionNo} source</div>
@@ -64,6 +66,7 @@ export function ValueCard({ value, reviewable, onReviewed }: Props) {
   const isGap = value.value === null;
   const isCorrected = latest !== null && latest.correctedValue !== null;
   const label = fieldLabel(value.field);
+  const changed = changeKind(value);
 
   async function send(review: ReviewRequest) {
     setBusy(true);
@@ -92,43 +95,46 @@ export function ValueCard({ value, reviewable, onReviewed }: Props) {
 
   // Approving means "the extraction is right", so it is pointless once approved.
   const canApprove = reviewState !== "approved";
-  const approveLabel = isGap
-    ? "Confirm it is missing"
-    : isCorrected
-      ? "Approve extracted value instead"
+  const approveLabel = isCorrected
+    ? isGap
+      ? "Confirm it is missing instead"
+      : "Use extracted value instead"
+    : isGap
+      ? "Confirm it is missing"
       : reviewState === "carried_over"
         ? "Confirm"
         : "Approve";
+  const editLabel = isCorrected ? "Edit correction" : effectiveValue === null ? "Enter value" : "Correct";
+
+  const classes = [
+    "value",
+    reviewState,
+    isCorrected && "has-correction",
+    changed && `changed changed-${changed}`,
+  ];
 
   return (
-    <article className={`value ${reviewState}`} aria-label={label}>
+    <article className={classes.filter(Boolean).join(" ")} aria-label={label}>
       <header>
         <h3>{label}</h3>
         <span className="badges">
+          {changed && <span className="badge changed">{CHANGE_LABELS[changed]}</span>}
           {isGap && <span className="badge failed">Gap</span>}
+          {/* A carried correction is still a correction, so both are shown. */}
+          {isCorrected && reviewState !== "corrected" && (
+            <span className="badge corrected">{STATE_LABELS.corrected}</span>
+          )}
           <span className={`badge ${reviewState}`}>{STATE_LABELS[reviewState]}</span>
         </span>
       </header>
 
       <div className="columns">
         <div>
-          <div className="big-value">
-            {effectiveValue === null ? (
-              <span className="muted">No value</span>
-            ) : (
-              displayValue(fieldType, effectiveValue)
-            )}
-          </div>
-          {isCorrected && (
-            <div className="muted">
-              Extracted: {value.value === null ? "no value" : displayValue(fieldType, value.value)}
-            </div>
-          )}
-          {latest && (
-            <div className="muted">
-              {reviewState === "carried_over" && "Unchanged since an earlier version. "}
-              {describeReview(fieldType, latest)}
-            </div>
+          <CurrentValue type={fieldType} extracted={value.value} review={latest} />
+          {reviewState === "carried_over" && (
+            <p className="carried-line">
+              {isCorrected ? "Correction" : "Approval"} carried over from an earlier version
+            </p>
           )}
         </div>
         <div>
@@ -155,7 +161,7 @@ export function ValueCard({ value, reviewable, onReviewed }: Props) {
               setEditing(true);
             }}
           >
-            {effectiveValue === null ? "Enter value" : "Correct"}
+            {editLabel}
           </button>
         </div>
       )}

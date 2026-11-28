@@ -1,6 +1,12 @@
 import type { ExtractedValue, PreviousValue, Review } from "@docreview/contracts";
 import { describe, expect, it } from "vitest";
-import { describeChange, describeReview, displayValue, fieldLabel, groupValues } from "./review.js";
+import {
+  changeKind,
+  describeChange,
+  displayValue,
+  fieldLabel,
+  groupValues,
+} from "./review.js";
 
 const review: Review = {
   id: 1,
@@ -76,18 +82,36 @@ describe("describeChange", () => {
   });
 });
 
+describe("changeKind", () => {
+  it("highlights a different value, including one that appears or disappears", () => {
+    expect(changeKind(value({ value: "12.00" }))).toBe("value");
+    expect(changeKind(value(gap))).toBe("value");
+    expect(changeKind(value({ previous: { ...before, ...gap } }))).toBe("value");
+  });
+
+  it("tells a changed quote apart from a changed value", () => {
+    expect(changeKind(value({ evidence: "Due: $10" }))).toBe("quote");
+  });
+
+  it.each([
+    ["a first version", value({ previous: null })],
+    ["a carried review", value({ reviewState: "carried_over" })],
+    ["an identical value", value()],
+    ["a quote that only wraps differently", value({ evidence: "Total:\n  $10" })],
+    ["a gap in both versions", value({ ...gap, previous: { ...before, ...gap } })],
+  ])("highlights nothing for %s", (_name, input) => {
+    expect(changeKind(input)).toBeNull();
+  });
+
+  it("stays highlighted after the new value is reviewed", () => {
+    expect(changeKind(value({ value: "12.00", reviewState: "approved" }))).toBe("value");
+  });
+});
+
 describe("display", () => {
   it("labels fields and shows percentages with their sign", () => {
     expect(fieldLabel("average_rent_1br")).toBe("Average rent 1br");
     expect(displayValue("percent", "4.2")).toBe("4.2%");
     expect(displayValue("money", "10.00")).toBe("10.00");
-  });
-
-  it("summarizes a review", () => {
-    expect(describeReview("money", null)).toBe("Not reviewed");
-    expect(describeReview("money", review)).toBe("Approved");
-    expect(
-      describeReview("percent", { ...review, action: "corrected", correctedValue: "4.3", note: "typo" }),
-    ).toBe("Corrected to 4.3%, note: typo");
   });
 });

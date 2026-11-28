@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
 import { getDocument, getVersion, retryVersion, uploadVersion } from "../lib/api";
 import { groupValues } from "../lib/review";
+import { isInProgress } from "../lib/steps";
 import { STATUS_LABELS, TYPE_LABELS, plural } from "../lib/summary";
 import { usePolling } from "../lib/use-polling";
+import { Stepper } from "./stepper";
 import { ValueCard } from "./value-card";
 
 interface Data {
@@ -218,6 +220,11 @@ export function DocumentView({ id, selected }: { id: string; selected: number | 
         {TYPE_LABELS[document.type]} · showing version {shown.version} of {document.version}
       </p>
       <Versions {...data} />
+      {isInProgress(shown.status) && (
+        <section className="card">
+          <Stepper status={shown.status} error={shown.error} />
+        </section>
+      )}
       <Notice key={shown.version} data={data} refresh={refresh} />
       {error && (
         <p className="message error" role="alert">
