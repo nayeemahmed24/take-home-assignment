@@ -1,0 +1,16 @@
+{
+  "name": "@docreview/scheduler",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@docreview/db": "workspace:*",
+    "@docreview/queue": "workspace:*"
+  }
+}
