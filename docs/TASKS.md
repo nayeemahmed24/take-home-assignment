@@ -20,9 +20,9 @@ One task at a time. A task is done only when its check has been run and passes. 
 | [x] T11 | Scheduler, retries, retry endpoint | Killed worker and `FLUSHALL` both recover | 45m |
 | [x] T12 | Review endpoint with locking and carried reviews | Integration test: v1 review, v2 upload, 409 on old value | 45m |
 | **M4** | **UI** | | |
-| [ ] T13 | Document list and upload | Status updates while extracting | 45m |
-| [ ] T14 | Detail: values, quotes, gaps, approve, correct | Full review works in the browser | 90m |
-| [ ] T15 | Changed and carried-over values, version switcher | Revised invoice shows two pending values | 30m |
+| [x] T13 | Document list and upload | Status updates while extracting | 45m |
+| [x] T14 | Detail: values, quotes, gaps, approve, correct | Full review works in the browser | 90m |
+| [x] T15 | Changed and carried-over values, version switcher | Revised invoice shows two pending values | 30m |
 | **M5** | **Ship** | | |
 | [ ] T16 | Failure testing from a fresh clone | Every item in the `SPEC.md` checklist ticked | 75m |
 | [ ] T17 | Project README; move the brief to `docs/brief.md` | Covers every point in brief section 7 | 45m |

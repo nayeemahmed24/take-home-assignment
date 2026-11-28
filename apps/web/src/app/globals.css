@@ -1,0 +1,407 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1c2330;
+  --muted: #5b6474;
+  --line: #dde1e8;
+  --accent: #1f5fd1;
+  --review-bg: #fff1cc;
+  --review-text: #6b4a00;
+  --done-bg: #d9f2df;
+  --done-text: #12562a;
+  --fail-bg: #fde0de;
+  --fail-text: #8f1d14;
+  --work-bg: #e0eafd;
+  --work-text: #173f8a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b;
+    --card: #1b2029;
+    --text: #e6e9ef;
+    --muted: #9aa4b5;
+    --line: #2c3441;
+    --accent: #7aa7f5;
+    --review-bg: #4a3a0c;
+    --review-text: #ffdf8a;
+    --done-bg: #143d22;
+    --done-text: #a9e8bb;
+    --fail-bg: #4c1c18;
+    --fail-text: #ffb8b1;
+    --work-bg: #1a2f57;
+    --work-text: #b7cefb;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 12px;
+}
+
+h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+.summary {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--done-bg);
+  color: var(--done-text);
+  font-weight: 600;
+}
+
+.summary.attention {
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 8px;
+  border-top: 1px solid var(--line);
+}
+
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.badge.review {
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.badge.done,
+.badge.extracted {
+  background: var(--done-bg);
+  color: var(--done-text);
+}
+
+.badge.failed {
+  background: var(--fail-bg);
+  color: var(--fail-text);
+}
+
+.badge.queued,
+.badge.extracting {
+  background: var(--work-bg);
+  color: var(--work-text);
+}
+
+.error-text {
+  color: var(--fail-text);
+  font-size: 13px;
+  margin-top: 4px;
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--card);
+  border-radius: 6px;
+  padding: 7px 14px;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  padding: 3px 10px;
+  margin-top: 6px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.card-head button {
+  margin-top: 0;
+}
+
+.message {
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.message.ok {
+  background: var(--done-bg);
+  color: var(--done-text);
+}
+
+.message.error {
+  background: var(--fail-bg);
+  color: var(--fail-text);
+}
+
+a {
+  color: var(--accent);
+}
+
+a.title {
+  display: block;
+}
+
+h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.notice.review {
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.notice.done {
+  background: var(--done-bg);
+  color: var(--done-text);
+}
+
+.notice.working {
+  background: var(--work-bg);
+  color: var(--work-text);
+}
+
+.notice.failed {
+  background: var(--fail-bg);
+  color: var(--fail-text);
+}
+
+.notice.history {
+  background: var(--card);
+  border: 1px dashed var(--muted);
+}
+
+.notice a {
+  color: inherit;
+}
+
+.versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.versions a {
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  text-decoration: none;
+}
+
+.versions a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--card);
+  border-color: var(--accent);
+}
+
+.value {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left-width: 5px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.value.pending {
+  border-left-color: #e0a100;
+}
+
+.value.approved,
+.value.corrected {
+  border-left-color: #2e9e52;
+}
+
+.value.carried_over {
+  border-left-color: #8a63d2;
+}
+
+.value header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+}
+
+.badge.pending {
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.badge.approved,
+.badge.corrected {
+  background: var(--done-bg);
+  color: var(--done-text);
+}
+
+.badge.carried_over {
+  border: 1px solid #8a63d2;
+}
+
+/* The value and the passage it came from, side by side. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+}
+
+@media (max-width: 600px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.big-value {
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+blockquote {
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gap-reason {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.previous {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--muted);
+  border-radius: 8px;
+}
+
+.old-value {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions button.secondary {
+  margin-top: 0;
+  padding: 7px 14px;
+}
+
+.correction {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  max-width: 420px;
+}
