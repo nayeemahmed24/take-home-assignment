@@ -9,8 +9,8 @@ One task at a time. A task is done only when its check has been run and passes. 
 | [x] T2 | Dockerfile and Compose with placeholder apps | `docker compose up` shows all services healthy | 60m |
 | [x] T3 | Prisma schema, migration, seed | Three documents seeded; running twice adds nothing | 45m |
 | **M2** | **Core logic, tests first** | | |
-| [ ] T4 | `contracts`: shared schemas | Typecheck passes | 20m |
-| [ ] T5 | Evidence matching | Tests: line wraps, wrong case, invented quote | 45m |
+| [x] T4 | `contracts`: shared schemas | Typecheck passes | 20m |
+| [x] T5 | Evidence matching | Tests: line wraps, wrong case, invented quote | 45m |
 | [ ] T6 | Value normalization and support check | Tests use every fixture field | 60m |
 | [ ] T7 | Carry-over | Tests: revised invoice, repeated quote, gaps | 45m |
 | **M3** | **Extraction** | | |

@@ -37,6 +37,8 @@ Taken from `fixtures/expected-fields.json`: `invoice`, `lease`, `market_report`.
 
 `GET /documents` and `retry` are additions to the brief.
 
+Request and response shapes are Zod schemas in `packages/contracts`. Errors are `{ "error": { "code", "message" } }`, with code `invalid_request`, `not_found`, `version_superseded` or `internal`.
+
 ## Rules
 
 - Accept PDF files only, up to 10 MB.

@@ -59,6 +59,10 @@ The extracted value never changes. A correction is a review row beside it. Effec
 3. The value must also be supported by the quote (the same number, date or string after normalization). A real quote with an invented value is still a hallucination.
 4. Any failure stores `value: null` with a reason.
 
+A match may not cut a word or number in half, or drop a minus sign: `$5,230.2` is not evidence found in `$5,230.29`, even though those characters appear there. Rule 1 alone would accept it.
+
+Known limit: strictness can create false gaps. A word hyphenated across a line break, or a straight quote mark where the PDF has a curly one, will not match.
+
 ## 3. Review carry-over
 
 Compare with the nearest earlier version that extracted successfully. Older versions are never searched, and failed ones are skipped. Carry the review only if **all** hold:
