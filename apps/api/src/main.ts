@@ -1,3 +1,14 @@
-import { DOCUMENT_TYPES } from "@docreview/contracts";
+import express from "express";
 
-console.log(`api placeholder, document types: ${DOCUMENT_TYPES.join(", ")}`);
+const port = Number(process.env.PORT ?? 3001);
+const app = express();
+
+// Liveness only. Document endpoints arrive in T8.
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.listen(port, (error) => {
+  if (error) throw error;
+  console.log(`api listening on ${port}`);
+});

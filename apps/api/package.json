@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
@@ -12,6 +15,10 @@
   "dependencies": {
     "@docreview/contracts": "workspace:*",
     "@docreview/db": "workspace:*",
-    "@docreview/queue": "workspace:*"
+    "@docreview/queue": "workspace:*",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6"
   }
 }

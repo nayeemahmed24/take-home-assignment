@@ -1,0 +1,140 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+enum VersionStatus {
+  queued
+  extracting
+  extracted
+  failed
+}
+
+enum AttemptOutcome {
+  running
+  succeeded
+  failed
+}
+
+enum FieldType {
+  string
+  date
+  money
+  number
+  percent
+}
+
+enum ReviewAction {
+  approved
+  corrected
+}
+
+model Document {
+  id        String            @id @default(uuid())
+  type      DocumentType
+  title     String
+  createdAt DateTime          @default(now()) @map("created_at")
+  versions  DocumentVersion[]
+
+  @@map("documents")
+}
+
+// One row per upload. The extraction job state lives here, not in Redis.
+model DocumentVersion {
+  id             String        @id @default(uuid())
+  documentId     String        @map("document_id")
+  versionNo      Int           @map("version_no")
+  file           Bytes
+  fileSha256     String        @map("file_sha256")
+  parsedText     String?       @map("parsed_text")
+  status         VersionStatus @default(queued)
+  attempts       Int           @default(0)
+  // A queued version is due from this time. Retries push it into the future.
+  nextRunAt      DateTime      @default(now()) @map("next_run_at")
+  startedAt      DateTime?     @map("started_at")
+  leaseToken     String?       @map("lease_token")
+  leaseExpiresAt DateTime?     @map("lease_expires_at")
+  error          String?
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  document        Document            @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  attemptLog      ExtractionAttempt[]
+  extractedValues ExtractedValue[]
+
+  @@unique([documentId, versionNo])
+  @@index([status, nextRunAt])
+  @@index([status, leaseExpiresAt])
+  @@map("document_versions")
+}
+
+// Prompt and raw response of every run, for debugging.
+model ExtractionAttempt {
+  id          String         @id @default(uuid())
+  versionId   String         @map("version_id")
+  attemptNo   Int            @map("attempt_no")
+  model       String?
+  prompt      String?
+  rawResponse String?        @map("raw_response")
+  outcome     AttemptOutcome @default(running)
+  error       String?
+  startedAt   DateTime       @default(now()) @map("started_at")
+  finishedAt  DateTime?      @map("finished_at")
+
+  version DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([versionId])
+  @@map("extraction_attempts")
+}
+
+// A value with verified evidence, or a gap with a reason. A check constraint
+// in the migration enforces that it is exactly one of the two.
+model ExtractedValue {
+  id              String    @id @default(uuid())
+  versionId       String    @map("version_id")
+  field           String
+  fieldType       FieldType @map("field_type")
+  value           String?
+  evidence        String?
+  gapReason       String?   @map("gap_reason")
+  // The same field in the version this one was compared with.
+  previousValueId String?   @map("previous_value_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  version       DocumentVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  previousValue ExtractedValue?  @relation("ValueHistory", fields: [previousValueId], references: [id], onDelete: Restrict)
+  nextValues    ExtractedValue[] @relation("ValueHistory")
+  reviews       Review[]
+
+  @@unique([versionId, field])
+  @@map("extracted_values")
+}
+
+// Append-only. The review with the highest id wins.
+model Review {
+  id                  Int          @id @default(autoincrement())
+  valueId             String       @map("value_id")
+  action              ReviewAction
+  correctedValue      String?      @map("corrected_value")
+  note                String?
+  carriedFromReviewId Int?         @map("carried_from_review_id")
+  createdAt           DateTime     @default(now()) @map("created_at")
+
+  value       ExtractedValue @relation(fields: [valueId], references: [id], onDelete: Restrict)
+  carriedFrom Review?        @relation("CarriedReview", fields: [carriedFromReviewId], references: [id], onDelete: Restrict)
+  carriedTo   Review[]       @relation("CarriedReview")
+
+  @@index([valueId, id])
+  @@map("reviews")
+}

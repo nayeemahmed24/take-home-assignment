@@ -1,0 +1,137 @@
+name: docreview
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://docreview:docreview@postgres:5432/docreview
+  REDIS_URL: redis://redis:6379
+
+x-app: &app
+  init: true
+  restart: unless-stopped
+
+# worker and scheduler have no HTTP port: healthy means the heartbeat file is fresh.
+x-heartbeat: &heartbeat
+  test:
+    - CMD
+    - node
+    - -e
+    - 'process.exit(Date.now() - require("fs").statSync("/tmp/heartbeat").mtimeMs < 30000 ? 0 : 1)'
+  interval: 5s
+  timeout: 5s
+  retries: 5
+
+x-app-depends: &app-depends
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  migrate:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      # Local development credentials only.
+      POSTGRES_USER: docreview
+      POSTGRES_PASSWORD: docreview
+      POSTGRES_DB: docreview
+    # No host port: avoids clashes with a local Postgres. Use `docker compose exec`.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, so the temporary server used during first-time setup does not count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "docreview", "-d", "docreview"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ requires that Redis never evicts keys. The append-only file keeps queued jobs
+    # across restarts; nothing depends on it, since Postgres can rebuild the queue.
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    build:
+      context: .
+      target: api
+    environment:
+      <<: *app-env
+      PORT: "3001"
+    ports:
+      - "127.0.0.1:${API_PORT:-3001}:3001"
+    depends_on: *app-depends
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:3001/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    build:
+      context: .
+      target: worker
+    environment:
+      <<: *app-env
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.8-flash}
+    depends_on: *app-depends
+    healthcheck: *heartbeat
+
+  scheduler:
+    <<: *app
+    build:
+      context: .
+      target: scheduler
+    environment: *app-env
+    depends_on: *app-depends
+    healthcheck: *heartbeat
+
+  web:
+    <<: *app
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:3000/").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
