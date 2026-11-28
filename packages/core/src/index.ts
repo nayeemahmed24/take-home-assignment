@@ -1,2 +1,2 @@
-// Pure logic: evidence matching, normalization and carry-over (tasks T5 to T7).
-export {};
+// Pure logic: evidence matching, normalization and carry-over. No IO.
+export { findEvidence, type EvidenceMatch } from "./evidence.js";
