@@ -11,8 +11,8 @@ One task at a time. A task is done only when its check has been run and passes. 
 | **M2** | **Core logic, tests first** | | |
 | [x] T4 | `contracts`: shared schemas | Typecheck passes | 20m |
 | [x] T5 | Evidence matching | Tests: line wraps, wrong case, invented quote | 45m |
-| [ ] T6 | Value normalization and support check | Tests use every fixture field | 60m |
-| [ ] T7 | Carry-over | Tests: revised invoice, repeated quote, gaps | 45m |
+| [x] T6 | Value normalization and support check | Tests use every fixture field | 60m |
+| [x] T7 | Carry-over | Tests: revised invoice, repeated quote, gaps | 45m |
 | **M3** | **Extraction** | | |
 | [ ] T8 | API: upload, new version, read endpoints, progress | Requests return the shapes in `SPEC.md` | 75m |
 | [ ] T9 | Queue and worker: claim, parse, commit, fake LLM | Upload reaches `extracted`; second run adds nothing | 90m |

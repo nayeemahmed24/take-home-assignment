@@ -63,6 +63,20 @@ A match may not cut a word or number in half, or drop a minus sign: `$5,230.2` i
 
 Known limit: strictness can create false gaps. A word hyphenated across a line break, or a straight quote mark where the PDF has a curly one, will not match.
 
+How "supported by the quote" works, per field type:
+
+| Type | Supported when | Stored as |
+|---|---|---|
+| string | The quote spells it, ignoring case | The document's own characters |
+| money | The same amount is in the quote | Two or more decimals, `2350.00` |
+| number | The same digits are in the quote | `24` |
+| percent | The quote shows that number with `%` or "percent" | `4.2` |
+| date | The same calendar date is in the quote | `2025-03-01` |
+
+Digits inside codes (`SD-400`, `Q3`) do not count as numbers. A rejected answer becomes a gap whose reason shows what the model claimed.
+
+Known limits: numbers written only in words, ambiguous dates such as `3/4/2025`, and "a decrease of 2%" for a value of `-2` become gaps. A quote with several numbers supports any of them, and part of a hyphenated string can pass, so the reviewer still has to read the quote.
+
 ## 3. Review carry-over
 
 Compare with the nearest earlier version that extracted successfully. Older versions are never searched, and failed ones are skipped. Carry the review only if **all** hold:
@@ -85,6 +99,7 @@ Known limits:
 - If the surrounding wording changes meaning while the quote and value stay identical, the review carries over. The prompt asks for quotes that include the label to narrow this.
 - A value that changes and then changes back (v1 approved, v2 differs, v3 matches v1) is pending if v2 finishes first. If v3 finishes first, it compares with v1 and can carry over.
 - A gap in one version breaks the chain: the next version needs review even if it matches an older one.
+- If the model returns a different extent of a name on the second run, such as dropping "LLC", the value differs and needs a needless review.
 
 ## 4. New version while the previous one is extracting: accept it
 
