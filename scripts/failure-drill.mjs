@@ -309,6 +309,16 @@ await p.close();`;
   },
 };
 
+/** `docker compose up` must always work, so its failing is a failure of its own. */
+async function restore(after) {
+  try {
+    sh("docker compose up -d");
+    await apiReady();
+  } catch (error) {
+    check(`stack starts again after ${after}`, false, error.message.split("\n").slice(-3).join(" ").trim());
+  }
+}
+
 function cleanUp() {
   const mine = "SELECT id FROM documents WHERE title LIKE 'drill-%'";
   const versions = `SELECT id FROM document_versions WHERE document_id IN (${mine})`;
@@ -335,11 +345,10 @@ try {
       check(name, false, error.message);
     }
     // A scenario that stopped half way must not break the ones after it.
-    sh("docker compose up -d");
-    await apiReady();
+    await restore(name);
   }
 } finally {
-  sh("docker compose up -d");
+  await restore("end of run");
   cleanUp();
 }
 const failed = results.filter((r) => !r.passed).length;
