@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { DocumentType, VersionStatus } from "@docreview/contracts";
+import type { Redis } from "ioredis";
 import type { Db } from "./client.js";
+import { withDocumentLock } from "./lock.js";
 
 export interface NewVersion {
   documentId: string;
@@ -46,39 +48,28 @@ export async function createDocument(
   });
 }
 
-/** Locks the document row until the transaction ends. False if there is no such document. */
-export async function lockDocument(
-  tx: Pick<Db, "$queryRaw">,
-  documentId: string,
-): Promise<boolean> {
-  const rows = await tx.$queryRaw<unknown[]>`
-    SELECT id FROM documents WHERE id = ${documentId} FOR UPDATE`;
-  return rows.length > 0;
-}
-
 /**
- * Saves a new queued version. The row lock makes simultaneous uploads wait for
- * each other, so they get consecutive numbers. Returns null for an unknown document.
+ * Saves a new queued version. The Redis lock makes simultaneous uploads wait
+ * for each other, so they get consecutive numbers. Returns null for an unknown document.
  */
 export async function addVersion(
   db: Db,
+  redis: Redis,
   documentId: string,
   file: Uint8Array,
 ): Promise<NewVersion | null> {
-  return db.$transaction(
-    async (tx) => {
-      if (!(await lockDocument(tx, documentId))) return null;
-      const newest = await tx.documentVersion.aggregate({
-        where: { documentId },
-        _max: { versionNo: true },
-      });
-      const version = await tx.documentVersion.create({
-        data: { documentId, versionNo: (newest._max.versionNo ?? 0) + 1, ...fileColumns(file) },
-        select: created,
-      });
-      return toNewVersion(version);
-    },
-    // Waiting for the lock counts against these limits.
-    { maxWait: 10_000, timeout: 20_000 },
-  );
+  const doc = await db.document.findUnique({ where: { id: documentId }, select: { id: true } });
+  if (!doc) return null;
+
+  return withDocumentLock(redis, documentId, async () => {
+    const newest = await db.documentVersion.aggregate({
+      where: { documentId },
+      _max: { versionNo: true },
+    });
+    const version = await db.documentVersion.create({
+      data: { documentId, versionNo: (newest._max.versionNo ?? 0) + 1, ...fileColumns(file) },
+      select: created,
+    });
+    return toNewVersion(version);
+  });
 }

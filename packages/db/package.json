@@ -27,7 +27,8 @@
     "@docreview/contracts": "workspace:*",
     "@docreview/core": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
-    "@prisma/client": "7.10.1"
+    "@prisma/client": "7.10.1",
+    "ioredis": "^6.0.0"
   },
   "devDependencies": {
     "prisma": "7.10.1"
