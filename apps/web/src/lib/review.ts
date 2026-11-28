@@ -1,4 +1,4 @@
-import type { ExtractedValue, FieldType, Review } from "@docreview/contracts";
+import type { ExtractedValue, FieldType } from "@docreview/contracts";
 
 /** "average_rent_1br" -> "Average rent 1br" */
 export function fieldLabel(field: string): string {
@@ -33,14 +33,23 @@ export function groupValues(values: readonly ExtractedValue[]) {
   };
 }
 
-export function describeReview(type: FieldType, review: Review | null): string {
-  if (!review) return "Not reviewed";
-  const what =
-    review.correctedValue === null
-      ? "Approved"
-      : `Corrected to ${displayValue(type, review.correctedValue)}`;
-  return review.note ? `${what}, note: ${review.note}` : what;
+const sameQuote = (a: string | null, b: string | null) =>
+  a?.replace(/\s+/g, " ") === b?.replace(/\s+/g, " ");
+
+/**
+ * What differs from the version compared with, for highlighting: the value
+ * itself (including a value appearing or disappearing), only its quote, or
+ * nothing. A carried review means nothing relevant changed, and text that merely
+ * wraps differently is not a change.
+ */
+export function changeKind(value: ExtractedValue): "value" | "quote" | null {
+  const { previous } = value;
+  if (!previous || value.reviewState === "carried_over") return null;
+  if (value.value !== previous.value) return "value";
+  return sameQuote(value.evidence, previous.evidence) ? null : "quote";
 }
+
+export const CHANGE_LABELS = { value: "Value changed", quote: "Quote changed" } as const;
 
 /**
  * How a value differs from the version it was compared with. Null when there is
@@ -57,6 +66,8 @@ export function describeChange(value: ExtractedValue): string | null {
   }
   if (previous.value === null) return `New, ${v} had no value`;
   if (value.value !== previous.value) return `Value changed since ${v}`;
-  if (value.evidence !== previous.evidence) return `Same value, but the quote changed since ${v}`;
+  if (!sameQuote(value.evidence, previous.evidence)) {
+    return `Same value, but the quote changed since ${v}`;
+  }
   return previous.review ? `Same as ${v}, please confirm` : `Same as ${v}, not reviewed there`;
 }

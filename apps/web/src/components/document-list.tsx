@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { listDocuments, retryVersion } from "../lib/api";
+import { isInProgress } from "../lib/steps";
 import {
   STATUS_LABELS,
   TYPE_LABELS,
@@ -14,6 +15,7 @@ import {
   type DocumentRow,
 } from "../lib/summary";
 import { usePolling } from "../lib/use-polling";
+import { Stepper } from "./stepper";
 import { UploadForm } from "./upload-form";
 
 function Review({ document }: { document: DocumentRow }) {
@@ -57,7 +59,11 @@ function Row({ document, onRetried }: { document: DocumentRow; onRetried: () => 
       </td>
       <td>v{document.version}</td>
       <td>
-        <span className={`badge ${document.status}`}>{STATUS_LABELS[document.status]}</span>
+        {isInProgress(document.status) ? (
+          <Stepper status={document.status} error={document.error} compact />
+        ) : (
+          <span className={`badge ${document.status}`}>{STATUS_LABELS[document.status]}</span>
+        )}
         {document.error && (
           // A queued version with an error is waiting for its next attempt.
           <div className="error-text">
@@ -133,7 +139,7 @@ export function DocumentList() {
           </table>
         )}
       </section>
-      <UploadForm onUploaded={refresh} />
+      <UploadForm documents={data?.documents ?? []} onUploaded={refresh} />
     </>
   );
 }

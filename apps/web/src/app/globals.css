@@ -14,6 +14,12 @@
   --fail-text: #8f1d14;
   --work-bg: #e0eafd;
   --work-text: #173f8a;
+  --changed: #d9480f;
+  --changed-bg: #ffe8dc;
+  --changed-text: #8a2c06;
+  --corrected: #0b7285;
+  --corrected-bg: #d8f3f7;
+  --corrected-text: #07505d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +38,12 @@
     --fail-text: #ffb8b1;
     --work-bg: #1a2f57;
     --work-text: #b7cefb;
+    --changed: #ff8a50;
+    --changed-bg: #4d2312;
+    --changed-text: #ffc4a8;
+    --corrected: #4dd0e1;
+    --corrected-bg: #0d3b43;
+    --corrected-text: #bdf1f8;
   }
 }
 
@@ -404,4 +416,275 @@ blockquote {
   gap: 10px;
   margin-top: 12px;
   max-width: 420px;
+}
+
+/* Differences from the previous version. Placed last so it wins over the review state colors. */
+.value.changed {
+  border-color: var(--changed);
+}
+
+.badge.changed {
+  background: var(--changed);
+  color: var(--card);
+  font-weight: 600;
+}
+
+/* Highlight what is different: the new value and quote, or only the quote. */
+.value.changed-value > .columns .big-value {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--changed-bg);
+  color: var(--changed-text);
+}
+
+.value.changed > .columns blockquote {
+  background: var(--changed-bg);
+  border-left-color: var(--changed);
+}
+
+.value.changed .previous {
+  border-color: var(--changed);
+}
+
+.value.changed .previous > strong {
+  color: var(--changed-text);
+}
+
+.value.changed-value .old-value {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+/* Corrections: a color of their own, so what a person changed is seen first. */
+.value.corrected {
+  border-left-color: var(--corrected);
+}
+
+.value.has-correction .badge.corrected {
+  background: var(--corrected);
+  color: var(--card);
+  font-weight: 600;
+}
+
+.caption {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.correction-box {
+  padding: 8px 12px;
+  border: 2px solid var(--corrected);
+  border-radius: 8px;
+  background: var(--corrected-bg);
+  color: var(--corrected-text);
+}
+
+.correction-box .caption {
+  color: inherit;
+}
+
+.value.changed > .columns .correction-box .big-value {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.replaced,
+.note {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.replaced s {
+  color: var(--muted);
+}
+
+.note {
+  padding: 6px 10px;
+  border-left: 3px solid var(--corrected);
+  background: var(--bg);
+}
+
+.past-correction {
+  color: var(--corrected-text);
+}
+
+.carried-line {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7048b6;
+}
+
+@media (prefers-color-scheme: dark) {
+  .carried-line {
+    color: #c3a8f5;
+  }
+}
+
+/* Stepper: done steps are green, the current one blue and pulsing, the rest grey. */
+.stepper ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper li {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The line joining a step to the one before it. */
+.stepper li + li::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: calc(50% + 17px);
+  width: calc(100% - 34px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.stepper li.done::before,
+.stepper li.current::before {
+  background: #2e9e52;
+}
+
+.stepper li.failed::before {
+  background: #c9372c;
+}
+
+.stepper .dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stepper li.done .dot {
+  border-color: #2e9e52;
+  background: #2e9e52;
+  color: #fff;
+}
+
+.stepper li.current .dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--card);
+  animation: step-pulse 1.4s ease-in-out infinite;
+}
+
+.stepper li.failed .dot {
+  border-color: #c9372c;
+  background: #c9372c;
+  color: #fff;
+}
+
+.stepper li.done {
+  color: var(--text);
+}
+
+.stepper li.current {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.stepper li.failed {
+  color: var(--fail-text);
+  font-weight: 700;
+}
+
+@keyframes step-pulse {
+  50% {
+    box-shadow: 0 0 0 5px var(--work-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stepper li.current .dot {
+    animation: none;
+    box-shadow: 0 0 0 4px var(--work-bg);
+  }
+}
+
+.sr-only,
+.stepper.compact .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stepper.compact {
+  width: 150px;
+}
+
+.stepper.compact .dot {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.stepper.compact li + li::before {
+  top: 8px;
+  right: calc(50% + 10px);
+  width: calc(100% - 20px);
+  height: 2px;
+}
+
+.caption-line {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.caption-line.current {
+  color: var(--accent);
+}
+
+.caption-line.failed {
+  color: var(--fail-text);
+}
+
+.caption-line.done {
+  color: var(--done-text);
+}
+
+.upload-progress {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.upload-progress .title {
+  margin-bottom: 10px;
+}
+
+.upload-progress a {
+  display: inline-block;
+  margin-top: 10px;
 }
