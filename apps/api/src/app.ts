@@ -9,6 +9,7 @@ import {
   getDocument,
   getProgress,
   getVersion,
+  isDatabaseReady,
   listDocuments,
   retryVersion,
   reviewValue,
@@ -56,8 +57,10 @@ export function createApp({ db, enqueue }: Dependencies): Express {
     return { id: version.documentId, version: version.versionNo, status: version.status };
   };
 
-  app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+  // Healthy means able to serve requests, so the database must answer.
+  app.get("/health", async (_req, res) => {
+    if (await isDatabaseReady(db)) res.json({ status: "ok" });
+    else res.status(503).json({ status: "database unavailable" });
   });
 
   app.get("/documents", async (_req, res) => {

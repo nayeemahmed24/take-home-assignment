@@ -21,7 +21,7 @@ export {
 export { reviewValue, type ReviewOutcome } from "./reviews.js";
 export { addVersion, createDocument, lockDocument, type NewVersion } from "./uploads.js";
 export { getDocument, getProgress, getVersion, listDocuments } from "./views.js";
-export { createDb, type Db } from "./client.js";
+export { createDb, isDatabaseReady, type Db } from "./client.js";
 export * from "./generated/prisma/enums.js";
 export type * from "./generated/prisma/models.js";
 export { seed } from "./seed.js";

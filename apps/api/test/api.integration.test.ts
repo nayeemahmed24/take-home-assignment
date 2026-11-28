@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import {
@@ -77,6 +78,23 @@ async function markExtracted(documentId: string, versionNo: number) {
   return id;
 }
 
+describe("GET /health", () => {
+  it("is healthy when the database answers", async () => {
+    expect(await get("/health")).toEqual({ status: 200, body: { status: "ok" } });
+  });
+
+  it("is unhealthy when the database cannot be reached", async () => {
+    const unreachable = createDb("postgresql://x:x@127.0.0.1:1/none");
+    const other = createApp({ db: unreachable, enqueue: async () => {} }).listen(0);
+    await new Promise((resolve) => other.once("listening", resolve));
+    const { port } = other.address() as AddressInfo;
+
+    expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(503);
+    other.close();
+    await unreachable.$disconnect();
+  });
+});
+
 describe("POST /documents", () => {
   it("saves a queued version 1, with the file, and asks for extraction", async () => {
     const accepted = await upload();
@@ -96,6 +114,16 @@ describe("POST /documents", () => {
     const { id } = versionAcceptedSchema.parse(await response.json());
     expect((await db.document.findUniqueOrThrow({ where: { id } })).title).toBe("Unit 4B");
   });
+
+  // Their catalogs contain /OpenAction, which an upload filter once rejected.
+  it.each(["invoice-001", "invoice-001.v2", "lease-excerpt-001", "market-report-excerpt-001"])(
+    "accepts the sample document %s",
+    async (name) => {
+      const sample = readFileSync(new URL(`../../../fixtures/documents/${name}.pdf`, import.meta.url));
+      const response = await post("/documents", form({ type: "invoice" }, sample));
+      expect(response.status).toBe(201);
+    },
+  );
 
   it("answers without waiting for the queue", async () => {
     enqueue = () => new Promise(() => {});

@@ -131,7 +131,9 @@ const scenarios = {
   async killWorker() {
     await interrupt("kill the worker mid-extraction", async (id) => {
       sh("docker compose kill worker");
-      console.log(`      killed; status is ${(await version(id)).status}`);
+      // Only informative: a dropped request here must not leave the worker stopped.
+      const during = await version(id).catch(() => ({ status: "unreadable" }));
+      console.log(`      killed; status is ${during.status}`);
       sh("docker compose up -d worker");
     });
   },
@@ -332,6 +334,9 @@ try {
     } catch (error) {
       check(name, false, error.message);
     }
+    // A scenario that stopped half way must not break the ones after it.
+    sh("docker compose up -d");
+    await apiReady();
   }
 } finally {
   sh("docker compose up -d");

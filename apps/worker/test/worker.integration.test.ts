@@ -143,6 +143,29 @@ describe("processVersion", () => {
   });
 });
 
+describe("a failure while the values are being saved", () => {
+  it("saves nothing, so a retry can complete", async () => {
+    const { versionId } = await newInvoice();
+    // Makes the database refuse one value partway through the commit.
+    await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_refuse() RETURNS trigger AS
+      $$ BEGIN RAISE EXCEPTION 'simulated crash'; END $$ LANGUAGE plpgsql`);
+    await db.$executeRawUnsafe(`CREATE TRIGGER test_refuse BEFORE INSERT ON extracted_values
+      FOR EACH ROW WHEN (NEW.field = 'total_amount' AND NEW.version_id = '${versionId}')
+      EXECUTE FUNCTION test_refuse()`);
+
+    try {
+      expect(await processVersion({ db, llm: invoiceLlm() }, versionId)).toBe("queued");
+      expect((await state(versionId)).extractedValues).toEqual([]);
+    } finally {
+      await db.$executeRawUnsafe("DROP TRIGGER test_refuse ON extracted_values");
+    }
+
+    await skipDelay(versionId);
+    expect(await processVersion({ db, llm: invoiceLlm() }, versionId)).toBe("extracted");
+    expect((await state(versionId)).extractedValues).toHaveLength(5);
+  });
+});
+
 describe("processVersion: failures", () => {
   const temporary = () =>
     fakeLlm(() => {
