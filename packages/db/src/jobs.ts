@@ -10,9 +10,10 @@
 import { randomUUID } from "node:crypto";
 import type { DocumentType } from "@docreview/contracts";
 import { carryOver, type FieldResult, type PreviousValue } from "@docreview/core";
+import type { Redis } from "ioredis";
 import type { Db } from "./client.js";
 import { Prisma } from "./generated/prisma/client.js";
-import { lockDocument } from "./uploads.js";
+import { withDocumentLock } from "./lock.js";
 
 export const LEASE_MS = 60_000;
 export const LEASE_RENEW_MS = 10_000;
@@ -88,10 +89,11 @@ export async function startAttempt(
 ): Promise<string> {
   const { parsedText, model, prompt } = details;
   return db.$transaction(async (tx) => {
-    await tx.documentVersion.updateMany({
+    const { count } = await tx.documentVersion.updateMany({
       where: { id: claim.versionId, leaseToken: claim.leaseToken },
       data: { parsedText },
     });
+    if (count === 0) throw new Error("Lease lost before attempt started");
     const attempt = await tx.extractionAttempt.create({
       data: { versionId: claim.versionId, attemptNo: claim.attemptNo, model, prompt },
       select: { id: true },
@@ -109,11 +111,11 @@ const latestReview = { reviews: { orderBy: { id: "desc" }, take: 1 } } as const;
 
 /** The values of the nearest earlier version that extracted successfully. */
 async function previousValues(
-  tx: Prisma.TransactionClient,
+  db: Db,
   documentId: string,
   versionNo: number,
 ): Promise<PreviousValue[]> {
-  const earlier = await tx.documentVersion.findFirst({
+  const earlier = await db.documentVersion.findFirst({
     where: { documentId, status: "extracted", versionNo: { lt: versionNo } },
     orderBy: { versionNo: "desc" },
     select: { extractedValues: { include: latestReview } },
@@ -132,59 +134,55 @@ async function previousValues(
  * extracted, all or nothing. Returns false, writing nothing, if this worker no
  * longer owns the version.
  *
- * The document lock orders this against reviews: a review made meanwhile is
- * either seen here and carried, or is refused afterwards.
+ * A Redis lock on the document serializes this against reviews: a review made
+ * meanwhile is either seen here and carried, or is refused afterwards.
  */
 export async function completeExtraction(
   db: Db,
+  redis: Redis,
   claim: Claim,
   attemptId: string,
   results: readonly FieldResult[],
 ): Promise<boolean> {
-  return db.$transaction(
-    async (tx) => {
-      await lockDocument(tx, claim.documentId);
-      const owned = await tx.$queryRaw<{ version_no: number; parsed_text: string }[]>`
-        SELECT version_no, parsed_text FROM document_versions
-         WHERE id = ${claim.versionId} AND status = 'extracting'
-           AND lease_token = ${claim.leaseToken}
-           FOR UPDATE`;
-      const [version] = owned;
-      if (!version) return false;
+  return withDocumentLock(redis, claim.documentId, async () => {
+    const owned = await db.$queryRaw<{ version_no: number; parsed_text: string }[]>`
+      SELECT version_no, parsed_text FROM document_versions
+       WHERE id = ${claim.versionId} AND status = 'extracting'
+         AND lease_token = ${claim.leaseToken}`;
+    const [version] = owned;
+    if (!version) return false;
 
-      const previous = await previousValues(tx, claim.documentId, version.version_no);
-      for (const result of carryOver(version.parsed_text, results, previous)) {
-        const { carriedReview, ...value } = result;
-        await tx.extractedValue.create({
-          data: {
-            versionId: claim.versionId,
-            ...value,
-            reviews: carriedReview
-              ? {
-                  create: {
-                    action: carriedReview.action,
-                    correctedValue: carriedReview.correctedValue,
-                    note: carriedReview.note,
-                    carriedFrom: { connect: { id: carriedReview.sourceReviewId } },
-                  },
-                }
-              : undefined,
-          },
-        });
-      }
+    const previous = await previousValues(db, claim.documentId, version.version_no);
+    for (const result of carryOver(version.parsed_text, results, previous)) {
+      const { carriedReview, ...value } = result;
+      await db.extractedValue.create({
+        data: {
+          versionId: claim.versionId,
+          ...value,
+          reviews: carriedReview
+            ? {
+                create: {
+                  action: carriedReview.action,
+                  correctedValue: carriedReview.correctedValue,
+                  note: carriedReview.note,
+                  carriedFrom: { connect: { id: carriedReview.sourceReviewId } },
+                },
+              }
+            : undefined,
+        },
+      });
+    }
 
-      await tx.documentVersion.update({
-        where: { id: claim.versionId },
-        data: { status: "extracted", error: null, leaseToken: null, leaseExpiresAt: null },
-      });
-      await tx.extractionAttempt.update({
-        where: { id: attemptId },
-        data: { outcome: "succeeded", finishedAt: new Date() },
-      });
-      return true;
-    },
-    { maxWait: 10_000, timeout: 20_000 },
-  );
+    await db.documentVersion.update({
+      where: { id: claim.versionId },
+      data: { status: "extracted", error: null, leaseToken: null, leaseExpiresAt: null },
+    });
+    await db.extractionAttempt.update({
+      where: { id: attemptId },
+      data: { outcome: "succeeded", finishedAt: new Date() },
+    });
+    return true;
+  });
 }
 
 /**

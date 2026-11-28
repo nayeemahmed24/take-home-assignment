@@ -4,14 +4,35 @@ import type { DocumentType } from "@docreview/contracts";
 import { findEvidence } from "@docreview/core";
 import { addVersion, createDb, createDocument } from "@docreview/db";
 import { testDatabaseUrl } from "@docreview/db/testing";
+import type { Redis } from "ioredis";
 import { afterAll, describe, expect, it } from "vitest";
 import { createGemini } from "../src/gemini.js";
 import { processVersion } from "../src/process.js";
+
+function createMockRedis(): Redis {
+  const store = new Map<string, { value: string; timer: ReturnType<typeof setTimeout> }>();
+  return {
+    async set(key: string, value: string, px: string, ttl: number, nx: string) {
+      if (nx === "NX" && store.has(key)) return null;
+      const existing = store.get(key);
+      if (existing) clearTimeout(existing.timer);
+      const timer = setTimeout(() => store.delete(key), ttl);
+      store.set(key, { value, timer });
+      return "OK";
+    },
+    async eval(_script: string, _numKeys: number, key: string, token: string) {
+      const entry = store.get(key);
+      if (entry?.value === token) { clearTimeout(entry.timer); store.delete(key); return 1; }
+      return 0;
+    },
+  } as unknown as Redis;
+}
 
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) throw new Error("GEMINI_API_KEY is not set (put it in .env)");
 
 const db = createDb(testDatabaseUrl("worker"));
+const redis = createMockRedis();
 const llm = createGemini({ apiKey, model: process.env.LLM_MODEL || "gemini-3.8-flash" });
 afterAll(() => db.$disconnect());
 
@@ -21,7 +42,7 @@ const fixture = (name: string) =>
 /** Runs one version to the end, waiting out retries such as rate limits. */
 async function extract(versionId: string) {
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const outcome = await processVersion({ db, llm }, versionId);
+    const outcome = await processVersion({ db, redis, llm }, versionId);
     if (outcome !== "queued") break;
     await new Promise((resolve) => setTimeout(resolve, 20_000));
     await db.documentVersion.update({ where: { id: versionId }, data: { nextRunAt: new Date(0) } });
@@ -112,7 +133,7 @@ describe("Gemini and the revised invoice", () => {
       await db.review.create({ data: { valueId: value.id, action: "approved" } });
     }
 
-    const second = (await addVersion(db, first.documentId, fixture("invoice-001.v2")))!;
+    const second = (await addVersion(db, redis, first.documentId, fixture("invoice-001.v2")))!;
     const version = await extract(second.versionId);
     const pending = version.extractedValues.filter((v) => v.reviews.length === 0);
     console.log("pending after revision:", pending.map((v) => v.field).sort());

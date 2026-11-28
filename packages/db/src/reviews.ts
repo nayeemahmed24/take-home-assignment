@@ -1,6 +1,7 @@
 import { FIELD_VALUE_SCHEMAS, type Review, type ReviewRequest } from "@docreview/contracts";
+import type { Redis } from "ioredis";
 import type { Db } from "./client.js";
-import { lockDocument } from "./uploads.js";
+import { withDocumentLock } from "./lock.js";
 import { toReview } from "./views.js";
 
 export type ReviewOutcome =
@@ -20,45 +21,62 @@ export type ReviewOutcome =
  */
 export async function reviewValue(
   db: Db,
+  redis: Redis,
   valueId: string,
   request: ReviewRequest,
 ): Promise<ReviewOutcome> {
-  const target = await db.extractedValue.findUnique({
+  const peek = await db.extractedValue.findUnique({
     where: { id: valueId },
-    select: {
-      fieldType: true,
-      version: { select: { documentId: true, versionNo: true } },
-    },
+    select: { version: { select: { documentId: true } } },
   });
-  if (!target) return { status: "not_found" };
-  const { documentId, versionNo } = target.version;
+  if (!peek) return { status: "not_found" };
 
-  const correctedValue = request.action === "correct" ? request.value : null;
-  if (correctedValue !== null) {
-    const valid = FIELD_VALUE_SCHEMAS[target.fieldType].safeParse(correctedValue);
-    if (!valid.success) {
-      return { status: "invalid", message: valid.error.issues[0]?.message ?? "Invalid value" };
+  return withDocumentLock(redis, peek.version.documentId, async (): Promise<ReviewOutcome> => {
+    const target = await db.extractedValue.findUnique({
+      where: { id: valueId },
+      select: {
+        fieldType: true,
+        version: { select: { documentId: true, versionNo: true } },
+      },
+    });
+    if (!target) return { status: "not_found" };
+    const { documentId, versionNo } = target.version;
+
+    const correctedValue = request.action === "correct" ? request.value : null;
+    if (correctedValue !== null) {
+      const valid = FIELD_VALUE_SCHEMAS[target.fieldType].safeParse(correctedValue);
+      if (!valid.success) {
+        return { status: "invalid", message: valid.error.issues[0]?.message ?? "Invalid value" };
+      }
     }
-  }
+    const newer = await db.documentVersion.count({
+      where: { documentId, status: "extracted", versionNo: { gt: versionNo } },
+    });
+    if (newer > 0) return { status: "superseded" };
 
-  return db.$transaction(
-    async (tx): Promise<ReviewOutcome> => {
-      await lockDocument(tx, documentId);
-      const newer = await tx.documentVersion.count({
-        where: { documentId, status: "extracted", versionNo: { gt: versionNo } },
+    if (correctedValue === null) {
+      const latest = await db.review.findFirst({
+        where: { valueId },
+        orderBy: { id: "desc" },
       });
-      if (newer > 0) return { status: "superseded" };
+      if (latest?.action === "corrected") {
+        return {
+          status: "invalid",
+          message:
+            `This value has been corrected to "${latest.correctedValue}". ` +
+            "Submit a new correction to change it, or correct it back to the original value.",
+        };
+      }
+    }
 
-      const row = await tx.review.create({
-        data: {
-          valueId,
-          action: correctedValue === null ? "approved" : "corrected",
-          correctedValue,
-          note: request.note || null,
-        },
-      });
-      return { status: "created", review: toReview(row) };
-    },
-    { maxWait: 10_000, timeout: 20_000 },
-  );
+    const row = await db.review.create({
+      data: {
+        valueId,
+        action: correctedValue === null ? "approved" : "corrected",
+        correctedValue,
+        note: request.note || null,
+      },
+    });
+    return { status: "created", review: toReview(row) };
+  });
 }

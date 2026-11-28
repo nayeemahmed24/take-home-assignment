@@ -9,18 +9,24 @@ import {
   getDocument,
   getProgress,
   getVersion,
+  isDatabaseReady,
   listDocuments,
   retryVersion,
   reviewValue,
   type Db,
   type NewVersion,
 } from "@docreview/db";
+import cors from "cors";
 import express, { type Express } from "express";
+import type { Redis } from "ioredis";
+import swaggerUi from "swagger-ui-express";
 import { HttpError, errorHandler, invalidRequest, notFound } from "./errors.js";
+import { apiSpec } from "./swagger.js";
 import { readPdfUpload } from "./upload.js";
 
 export interface Dependencies {
   db: Db;
+  redis: Redis;
   enqueue: (versionId: string) => Promise<void>;
 }
 
@@ -37,9 +43,11 @@ const found = <T>(value: T | null, what: string): T => {
   return value;
 };
 
-export function createApp({ db, enqueue }: Dependencies): Express {
+export function createApp({ db, redis, enqueue }: Dependencies): Express {
   const app = express();
   app.disable("x-powered-by");
+  app.use(cors());
+  app.use("/docs", swaggerUi.serve, swaggerUi.setup(apiSpec));
 
   /**
    * The version is already saved, so the answer does not wait for Redis. If
@@ -56,8 +64,10 @@ export function createApp({ db, enqueue }: Dependencies): Express {
     return { id: version.documentId, version: version.versionNo, status: version.status };
   };
 
-  app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+  app.get("/health", async (_req, res) => {
+    const dbOk = await isDatabaseReady(db);
+    const payload = { status: dbOk ? "ok" : "degraded", service: "api", db: dbOk ? "up" : "down" };
+    res.status(dbOk ? 200 : 503).json(payload);
   });
 
   app.get("/documents", async (_req, res) => {
@@ -79,7 +89,7 @@ export function createApp({ db, enqueue }: Dependencies): Express {
 
   app.post("/documents/:id/versions", async (req, res) => {
     const { file } = await readPdfUpload(req, res);
-    const version = found(await addVersion(db, req.params.id, file), "Document");
+    const version = found(await addVersion(db, redis, req.params.id, file), "Document");
     res.status(201).json(accept(version));
   });
 
@@ -112,7 +122,7 @@ export function createApp({ db, enqueue }: Dependencies): Express {
         'Send JSON: {"action": "approve"} or {"action": "correct", "value": "..."}, with an optional "note"',
       );
     }
-    const outcome = await reviewValue(db, req.params.id as string, parsed.data);
+    const outcome = await reviewValue(db, redis, req.params.id as string, parsed.data);
     switch (outcome.status) {
       case "created":
         res.status(201).json(outcome.review);

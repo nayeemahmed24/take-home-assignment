@@ -11,6 +11,7 @@ import {
   startAttempt,
   type Db,
 } from "@docreview/db";
+import type { Redis } from "ioredis";
 import { ExtractionError } from "./errors.js";
 import type { Llm } from "./llm.js";
 import { parsePdf, withoutNul } from "./pdf.js";
@@ -18,6 +19,7 @@ import { buildPrompt } from "./prompt.js";
 
 export interface WorkerDependencies {
   db: Db;
+  redis: Redis;
   llm: Llm;
   llmTimeoutMs?: number;
   leaseMs?: number;
@@ -53,7 +55,7 @@ function readResponse(raw: string): ExtractionCandidate[] {
  * claims a queued version does anything.
  */
 export async function processVersion(
-  { db, llm, llmTimeoutMs = 60_000, leaseMs = LEASE_MS, renewMs = LEASE_RENEW_MS }: WorkerDependencies,
+  { db, redis, llm, llmTimeoutMs = 60_000, leaseMs = LEASE_MS, renewMs = LEASE_RENEW_MS }: WorkerDependencies,
   versionId: string,
 ): Promise<Outcome> {
   const claim = await claimVersion(db, versionId, leaseMs);
@@ -88,7 +90,7 @@ export async function processVersion(
     await recordResponse(db, attemptId, raw);
 
     const results = validateExtraction(claim.documentType, text, readResponse(raw));
-    return (await completeExtraction(db, claim, attemptId, results)) ? "extracted" : "lost";
+    return (await completeExtraction(db, redis, claim, attemptId, results)) ? "extracted" : "lost";
   } catch (error) {
     // An unexpected error may be temporary, so it gets the remaining attempts.
     const known = error instanceof ExtractionError;

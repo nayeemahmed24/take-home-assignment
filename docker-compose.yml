@@ -108,7 +108,10 @@ services:
     build:
       context: .
       target: scheduler
-    environment: *app-env
+    environment:
+      <<: *app-env
+      SCHEDULER_INTERVAL_MS: ${SCHEDULER_INTERVAL_MS:-60000}
+      MAX_EXTRACTION_RUN_MS: ${MAX_EXTRACTION_RUN_MS:-300000}
     depends_on: *app-depends
     healthcheck: *heartbeat
 
