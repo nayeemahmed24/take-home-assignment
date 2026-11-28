@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/dist
+**/src/generated
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+**/*.log
+**/*.jsonl
+**/.env
+**/.env.*

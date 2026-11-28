@@ -1,6 +1,9 @@
 {
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "env": ["API_URL", "NEXT_OUTPUT"]
+    },
     "typecheck": {
       "dependsOn": ["^build", "build"]
     }

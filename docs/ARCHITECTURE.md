@@ -62,15 +62,19 @@ State changes (claim, commit, retry, requeue) live only in `db`, so every app fo
 - Tests: Vitest. Pure tests for `core`; integration tests for state transitions against real Postgres.
 - One multi-stage Dockerfile, with a target per app.
 - Compose order: `postgres` and `redis` healthy, then `migrate` completes, then `api`, `worker`, `scheduler`, then `web`.
-- Postgres data uses a named volume.
+- Postgres and Redis each use a named volume, so data survives restarts and `docker compose down`. `down -v` deletes both.
+- Redis writes an append-only file. This is a convenience: recovery never depends on Redis data.
 
 ## Configuration
+
+Settings are passed in when containers start, so one image runs in any environment. Compose reads `.env` from the repo root and gives each service only the variables it needs. No secret is built into an image. The exception to runtime settings is `API_URL`, which Next.js fixes at build time.
 
 | Variable | Used by |
 |---|---|
 | `DATABASE_URL` | api, worker, scheduler, migrate |
 | `REDIS_URL` | api, worker, scheduler |
 | `GEMINI_API_KEY`, `LLM_MODEL` | worker |
-| `API_URL` | web |
+| `API_URL` | web, read at build time |
+| `API_PORT`, `WEB_PORT` | host ports, default 3001 and 3000 |
 
-Compose supplies defaults for everything except the Gemini key.
+Compose supplies defaults for everything except the Gemini key. Only `web` and `api` publish host ports; reach Postgres and Redis with `docker compose exec`.

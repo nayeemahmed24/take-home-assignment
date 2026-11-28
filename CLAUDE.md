@@ -31,5 +31,12 @@ Verify each step by running it before moving on.
 | `pnpm check` | Build, lint, typecheck and test through Turborepo |
 | `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test` | One task |
 | `pnpm --filter @docreview/web dev` | Next.js dev server (build packages first) |
+| `docker compose up --build` | Start everything: web on 3000, API on 3001 |
+| `docker compose exec redis redis-cli FLUSHALL` | Flush Redis |
+| `docker compose down -v` | Stop and delete the database |
 
-TypeScript stays on 6.0: `typescript-eslint` does not support 7.
+Never run `docker compose config` without `-q`: it prints the API key.
+
+TypeScript stays on 6.0: `typescript-eslint` does not support 7. Prisma is pinned to 7.10.1: the `latest` tag of `prisma` is a release candidate.
+
+Schema changes: edit `packages/db/prisma/schema.prisma` and add a new folder under `prisma/migrations`. Check constraints are hand-written SQL in the migration. The `migrate` service applies migrations and seeds on every start.

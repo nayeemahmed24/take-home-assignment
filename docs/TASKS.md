@@ -6,8 +6,8 @@ One task at a time. A task is done only when its check has been run and passes. 
 |---|---|---|---|
 | **M1** | **Skeleton** | | |
 | [x] T1 | Monorepo: pnpm, Turborepo, TypeScript, lint, test | `pnpm check` passes | 30m |
-| [ ] T2 | Dockerfile and Compose with placeholder apps | `docker compose up` shows all services healthy | 60m |
-| [ ] T3 | Prisma schema, migration, seed | Three documents seeded; running twice adds nothing | 45m |
+| [x] T2 | Dockerfile and Compose with placeholder apps | `docker compose up` shows all services healthy | 60m |
+| [x] T3 | Prisma schema, migration, seed | Three documents seeded; running twice adds nothing | 45m |
 | **M2** | **Core logic, tests first** | | |
 | [ ] T4 | `contracts`: shared schemas | Typecheck passes | 20m |
 | [ ] T5 | Evidence matching | Tests: line wraps, wrong case, invented quote | 45m |

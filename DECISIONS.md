@@ -36,6 +36,8 @@ pnpm workspaces and Turborepo. Compose services: `postgres`, `redis`, `migrate` 
 
 PDFs and parsed text are stored in Postgres: one transactional system of record, and version N is always checked against version N's text.
 
+The database enforces the main rules itself, through check constraints in the first migration: a value has evidence or else is a gap with a reason; a correction has a corrected value; an `extracting` version has a lease. Review ids are sequential, so "latest wins" never depends on timestamps.
+
 ## API
 
 In addition to the endpoints in the brief:
@@ -123,7 +125,7 @@ Poll every 2s while anything is `queued` or `extracting`, otherwise on demand. O
 
 ## 7. LLM
 
-Gemini through the `@google/genai` SDK with structured output (JSON schema). The key is `GEMINI_API_KEY`; the model is set by `LLM_MODEL`. The provider sits behind one interface, so tests use a fake. A missing key or provider error leaves the version `failed` and retryable; rate-limit errors are retried with backoff. PDFs without extractable text fail with that reason (no OCR).
+Gemini through the `@google/genai` SDK with structured output (JSON schema). The key is `GEMINI_API_KEY`; the model is set by `LLM_MODEL` and defaults to `gemini-3.8-flash`. The model is pinned rather than `gemini-flash-latest`, so behaviour does not change underneath us. The provider sits behind one interface, so tests use a fake. A missing key or provider error leaves the version `failed` and retryable; rate-limit errors are retried with backoff. PDFs without extractable text fail with that reason (no OCR).
 
 ## Cut order if time runs short
 
