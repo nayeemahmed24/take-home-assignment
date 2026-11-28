@@ -18,6 +18,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@docreview/contracts": "workspace:*"
+    "@docreview/contracts": "workspace:*",
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.0.0"
   }
 }

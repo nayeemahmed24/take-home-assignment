@@ -9,16 +9,19 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/main.js"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "start": "node dist/main.js",
+    "test:integration": "vitest run"
   },
   "dependencies": {
     "@docreview/contracts": "workspace:*",
     "@docreview/db": "workspace:*",
     "@docreview/queue": "workspace:*",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "multer": "^2.5.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6"
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0"
   }
 }

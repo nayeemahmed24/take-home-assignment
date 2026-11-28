@@ -9,8 +9,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/main.js"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "start": "node dist/main.js",
+    "test:integration": "vitest run"
   },
   "dependencies": {
     "@docreview/db": "workspace:*",

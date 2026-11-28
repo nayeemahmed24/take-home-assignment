@@ -14,11 +14,11 @@ One task at a time. A task is done only when its check has been run and passes. 
 | [x] T6 | Value normalization and support check | Tests use every fixture field | 60m |
 | [x] T7 | Carry-over | Tests: revised invoice, repeated quote, gaps | 45m |
 | **M3** | **Extraction** | | |
-| [ ] T8 | API: upload, new version, read endpoints, progress | Requests return the shapes in `SPEC.md` | 75m |
-| [ ] T9 | Queue and worker: claim, parse, commit, fake LLM | Upload reaches `extracted`; second run adds nothing | 90m |
-| [ ] T10 | Gemini provider, prompt, attempt log | All four sample PDFs extract; income is a gap | 45m |
-| [ ] T11 | Scheduler, retries, retry endpoint | Killed worker and `FLUSHALL` both recover | 45m |
-| [ ] T12 | Review endpoint with locking and carried reviews | Integration test: v1 review, v2 upload, 409 on old value | 45m |
+| [x] T8 | API: upload, new version, read endpoints, progress | Requests return the shapes in `SPEC.md` | 75m |
+| [x] T9 | Queue and worker: claim, parse, commit, fake LLM | Upload reaches `extracted`; second run adds nothing | 90m |
+| [x] T10 | Gemini provider, prompt, attempt log | All four sample PDFs extract; income is a gap | 45m |
+| [x] T11 | Scheduler, retries, retry endpoint | Killed worker and `FLUSHALL` both recover | 45m |
+| [x] T12 | Review endpoint with locking and carried reviews | Integration test: v1 review, v2 upload, 409 on old value | 45m |
 | **M4** | **UI** | | |
 | [ ] T13 | Document list and upload | Status updates while extracting | 45m |
 | [ ] T14 | Detail: values, quotes, gaps, approve, correct | Full review works in the browser | 90m |

@@ -10,7 +10,9 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "check": "turbo run build lint typecheck test"
+    "check": "turbo run build lint typecheck test",
+    "test:integration": "docker compose -f docker-compose.test.yml up -d --wait && turbo run test:integration",
+    "test:live": "docker compose -f docker-compose.test.yml up -d --wait && turbo run test:live"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

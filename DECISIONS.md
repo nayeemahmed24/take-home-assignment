@@ -136,6 +136,8 @@ It never restarts `extracted` or `failed` versions. This covers crashes, failed 
 
 - **Retries:** attempts are counted in Postgres at claim time. After an error the version waits until `next_run_at`; after 3 attempts it is `failed`.
 - **Timeout:** each LLM call is limited to 60s.
+- **Not retried:** an unreadable PDF, no extractable text, a missing key or a rejected request fail at once, since another attempt would not help.
+- **Recovery time:** a killed worker's version completes after about 75s (60s lease plus the next scheduler pass).
 - **Duplicates:** job id = version id (removed when finished), the lease, and unique (version_id, field). Extracting an `extracted` version is a no-op.
 
 ## 6. Status updates: polling
