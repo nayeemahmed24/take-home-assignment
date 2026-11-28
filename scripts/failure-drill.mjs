@@ -27,8 +27,14 @@ const sql = (query) =>
     .toString()
     .trim();
 
-async function request(path, options) {
-  const response = await fetch(API + path, { signal: AbortSignal.timeout(15_000), ...options });
+async function request(path, options = {}) {
+  // No connection reuse: docker commands block this process, and the server may
+  // close an idle connection meanwhile. Reusing it then fails with "other side closed".
+  const response = await fetch(API + path, {
+    signal: AbortSignal.timeout(15_000),
+    ...options,
+    headers: { ...options.headers, connection: "close" },
+  });
   return { status: response.status, body: await response.json() };
 }
 
@@ -342,7 +348,9 @@ try {
     try {
       await run();
     } catch (error) {
-      check(name, false, error.message);
+      // fetch hides the network reason in `cause`.
+      const cause = error.cause ? ` (${error.cause.code ?? ""} ${error.cause.message})` : "";
+      check(name, false, `${error.message}${cause}`);
     }
     // A scenario that stopped half way must not break the ones after it.
     await restore(name);
